@@ -1,0 +1,92 @@
+// Prisma schema for «КП-за-Минуту»
+// Docker / production: PostgreSQL (see docker-compose.yml)
+
+generator client {
+  provider      = "prisma-client-js"
+  // native = local Windows/macOS; linux-musl = node:alpine Docker images
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String     @id @default(cuid())
+  email            String     @unique
+  /// Optional — demo user has no password; register/login use scrypt hash.
+  passwordHash     String?
+  companyName      String?
+  phone            String?
+  telegramUsername String?
+  telegramChatId   String?
+  brandColor       String     @default("#0F172A")
+  logoUrl          String?
+  whatsapp         String?
+  requisites       String?
+  createdAt        DateTime   @default(now())
+  proposals        Proposal[]
+}
+
+model Proposal {
+  id                String         @id @default(cuid())
+  slug              String         @unique
+  userId            String
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientName        String
+  title             String
+  /// DRAFT | SENT | VIEWED | APPROVED | EXPIRED
+  status            String         @default("DRAFT")
+  validUntil        DateTime?
+  discountAmount    Float          @default(0)
+  /// FIXED | PERCENT (legacy: fixed | percent)
+  discountType      String         @default("FIXED")
+  prepaymentPercent Int            @default(50)
+  termsText         String?
+  totalAmount       Float          @default(0)
+  approvedAt        DateTime?
+  /// standard | rush | flexible — chosen in the public quiz
+  urgency           String?
+  /// Contact captured on the final quiz step before WhatsApp handoff
+  approverName      String?
+  approverPhone     String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  items             ProposalItem[]
+  views             ProposalView[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model ProposalItem {
+  id          String   @id @default(cuid())
+  proposalId  String
+  proposal    Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  quantity    Float
+  unit        String   @default("шт.")
+  price       Float
+  isOptional  Boolean  @default(false)
+  isSelected  Boolean  @default(true)
+  sortOrder   Int      @default(0)
+
+  @@index([proposalId])
+}
+
+model ProposalView {
+  id          String   @id @default(cuid())
+  proposalId  String
+  proposal    Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  ipHash      String?
+  userAgent   String?
+  /// Mobile | Desktop
+  deviceType  String
+  durationSec Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([proposalId])
+  @@index([proposalId, ipHash, createdAt])
+}
